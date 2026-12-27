@@ -115,6 +115,18 @@ export function makeBuilding(d, idx) {
     if (flat) { gb.quad([L.x0, h, L.z0], [L.x1, h, L.z0], [L.x1, h, L.z1], [L.x0, h, L.z1], [0, 1, 0], [[0, 0], [(L.x1 - L.x0) / 6, 0], [(L.x1 - L.x0) / 6, (L.z1 - L.z0) / 6], [0, (L.z1 - L.z0) / 6]], 1); if (d.style !== 'panel') gb.box(L.x0 + 4, h, L.z0 + 4, L.x0 + 10, h + 2.6, L.z0 + 9, 1, [0.8, 0.8, 0.8], 6); }
     else gb.hip(L.x0 - 0.4, L.z0 - 0.4, L.x1 + 0.4, L.z1 + 0.4, h, Math.min(4.5, Math.min(L.x1 - L.x0, L.z1 - L.z0) * 0.3));
   }
+  if (flat) { // attic wall + rooftop clutter so flat roofs do not read as empty slabs
+    const pc = [1.55, 1.5, 1.4], ring = d.cx0 !== undefined && d.type !== 'station' && d.type !== 'church', t = 0.55, ph = 0.9;
+    const par = (x0, z0, x1, z1) => { gb.box(x0, h, z0, x1, h + ph, z0 + t, 1, pc, 6); gb.box(x0, h, z1 - t, x1, h + ph, z1, 1, pc, 6); gb.box(x0, h, z0 + t, x0 + t, h + ph, z1 - t, 1, pc, 6); gb.box(x1 - t, h, z0 + t, x1, h + ph, z1 - t, 1, pc, 6); };
+    par(L.x0, L.z0, L.x1, L.z1); const strips = [];
+    if (ring) { const c = { x0: d.cx0 - cx, x1: d.cx1 - cx, z0: d.cz0 - cz, z1: d.cz1 - cz }; par(c.x0 - t, c.z0 - t, c.x1 + t, c.z1 + t); strips.push([L.x0, L.z0, L.x1, c.z0], [L.x0, c.z1, L.x1, L.z1], [L.x0, c.z0, c.x0, c.z1], [c.x1, c.z0, L.x1, c.z1]); } else strips.push([L.x0, L.z0, L.x1, L.z1]);
+    for (const [x0, z0, x1, z1] of strips) { const w = x1 - x0 - 3, dp = z1 - z0 - 3; if (w < 4 || dp < 4) continue; const n = Math.max(1, Math.round(w * dp / 260));
+      for (let i = 0; i < n; i++) { const k = TX.rs(), x = x0 + 1.5 + TX.rs() * (w - 3), z = z0 + 1.5 + TX.rs() * (dp - 3);
+        if (k < 0.22 && w > 9 && dp > 9) gb.box(x, h, z, x + 4.2, h + 2.7, z + 5.2, 1, [1.25, 1.2, 1.12], 6); // stair head
+        else if (k < 0.5) { const lx = w > dp; gb.box(x, h, z, x + (lx ? Math.min(7, w - 3) : 1.6), h + 0.45, z + (lx ? 1.6 : Math.min(7, dp - 3)), 1, [1.5, 1.75, 1.95], 12); } // skylight
+        else if (k < 0.8) { gb.box(x, h, z, x + 1.3, h + 1.1, z + 1.3, 1, [0.75, 0.75, 0.75], 6); gb.box(x - 0.15, h + 1.1, z - 0.15, x + 1.45, h + 1.3, z + 1.45, 1, [0.5, 0.5, 0.5], 6); } // vent
+        else gb.box(x, h, z, x + 0.8, h + 2.6, z + 0.8, 1, [0.95, 0.7, 0.6], 6); } } // chimney
+  }
   const body = P(gb.geo(), [facMat(d.style, d.type === 'church' ? 1 : d.floors), roof]); body.userData.base = body.geometry.attributes.color.array.slice();
   mesh.add(body); mesh.userData.body = body; mesh.position.set(cx, 0, cz);
   // detail (shown when zoomed in): chimneys, domes, flag

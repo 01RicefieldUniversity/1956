@@ -85,7 +85,7 @@ export class World {
     const sw = std({ map: TX.slabs() }); for (const r of SIDEWALKS) this.plane(r.x0, r.z0, r.x1, r.z1, 0.12, sw, 8);
     const lv = this.tex('assets/tex/leaves.jpg'); const pm = std({ map: lv, color: 0xd8c9a8 });
     this.plane(PARK.x0, PARK.z0, PARK.x1, PARK.z1, 0.14, pm, 14); this.plane(PARK2.x0, PARK2.z0, PARK2.x1 - 14, PARK2.z1, 0.16, pm, 14);
-    this.plane(wx(4480), wz(380), wx(7700), wz(2360), 0.13, pm, 14);
+    { const q = [[4480, 380], [7700, 380], [7100, 2360], [4480, 2360]].map(p => [wx(p[0]), wz(p[1])]), sh2 = new THREE.Shape(); q.forEach((p, i) => i ? sh2.lineTo(p[0], -p[1]) : sh2.moveTo(p[0], -p[1])); const g2 = new THREE.ShapeGeometry(sh2), u2 = g2.attributes.uv; for (let i = 0; i < u2.count; i++) u2.setXY(i, u2.getX(i) / 14, u2.getY(i) / 14); const o2 = P(g2, pm, false); o2.rotation.x = -Math.PI / 2; o2.position.y = 0.13; this.scene.add(o2); } // green strip north of the avenue, cut back along the diagonal so it never covers the road
     this.plane(MARKET.x0, MARKET.z0, MARKET.x1, MARKET.z1, 0.16, std({ map: TX.cobbleGrey(), color: 0xb5ad9c }), 5);
     const dirt = std({ map: ga, color: 0x9a8262 }); for (const l of LOTS) this.plane(l.x0, l.z0, l.x1, l.z1, 0.15, dirt, 12);
     this.plane(PLAYGROUND.x0, PLAYGROUND.z0, PLAYGROUND.x1, PLAYGROUND.z1, 0.2, std({ map: TX.sand() }), 6);
@@ -128,10 +128,10 @@ export class World {
     const spots = []; TX.setSeed(42); const rr = TX.rs;
     const scatter = (r, n, m = 6) => { for (let i = 0; i < n; i++) { const x = r.x0 + m + rr() * (r.x1 - r.x0 - 2 * m), z = r.z0 + m + rr() * (r.z1 - r.z0 - 2 * m); if (inRect(PLAYGROUND, x, z, 3)) continue; spots.push([x, z, 0.8 + rr() * 0.7]); } };
     scatter(PARK, 70); scatter({ x0: PARK2.x0, x1: PARK2.x1 - 16, z0: PARK2.z0, z1: PARK2.z1 }, 14, 3); scatter({ x0: wx(4480), z0: wz(380), x1: wx(7700), z1: wz(2360) }, 0);
-    for (const r of [ROADS[0], ROADS[1]]) for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; for (let d = 20; d < L; d += 26) for (const s of [-1, 1]) { const x = a[0] + (b[0] - a[0]) * d / L + nx * s * (r.width / 2 + 3), z = a[1] + (b[1] - a[1]) * d / L + nz * s * (r.width / 2 + 3); if (BUILDINGS.some(q => inRect(q, x, z, 2)) || nearestRoad(x, z).d < 9) continue; spots.push([x, z, 0.8 + rr() * 0.3]); } }
+    for (const r of [ROADS[0], ROADS[1]]) for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; for (let d = 20; d < L; d += 26) for (const s of [-1, 1]) { const x = a[0] + (b[0] - a[0]) * d / L + nx * s * (r.width / 2 + 3), z = a[1] + (b[1] - a[1]) * d / L + nz * s * (r.width / 2 + 3); if (BUILDINGS.some(q => inRect(q, x, z, 2)) || (nearestRoad(x, z, 60) || { d: 99 }).d < 9) continue; spots.push([x, z, 0.8 + rr() * 0.3]); } }
     for (const l of LOTS) scatter(l, 4, 4);
     for (let i = 0; i < 30; i++) spots.push([wx(4600 + rr() * 3000), wz(300 + rr() * 1500), 0.8 + rr() * 0.5].map((v, k) => v));
-    const ok = spots.filter(s => !BUILDINGS.some(q => inRect(q, s[0], s[1], 3)));
+    const ok = spots.filter(s => { if (BUILDINGS.some(q => inRect(q, s[0], s[1], 3))) return false; const nr = nearestRoad(s[0], s[1], 60); return !nr || nr.d > nr.road.width / 2 + 1.5; });
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.45, 6, 6), M.brown, ok.length), crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(4.2, 1), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), ok.length * 2);
     const dm = new THREE.Object3D(), col = new THREE.Color(), pal = [0xd98a1e, 0xc8641a, 0xe0b030, 0xa8481c, 0x8a7a2a, 0xb85a28, 0xd9a03a];
     ok.forEach((s, i) => { dm.position.set(s[0], 3 * s[2], s[1]); dm.scale.setScalar(s[2]); dm.rotation.set(0, rr() * 6, 0); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix); for (let k = 0; k < 2; k++) { dm.position.set(s[0] + (rr() - 0.5) * 3, (7.5 + k * 2.6) * s[2], s[1] + (rr() - 0.5) * 3); dm.scale.set(s[2] * (1 - k * 0.25), s[2] * 0.8 * (1 - k * 0.2), s[2] * (1 - k * 0.25)); dm.updateMatrix(); crown.setMatrixAt(i * 2 + k, dm.matrix); crown.setColorAt(i * 2 + k, col.setHex(pal[Math.floor(rr() * pal.length)]).multiplyScalar(0.8 + rr() * 0.3)); } });

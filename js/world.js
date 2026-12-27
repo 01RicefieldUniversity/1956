@@ -32,7 +32,7 @@ export class World {
     this.b = {}; this.ent = new Map(); this.parts = []; this.pool = []; this.tracers = []; this.anims = []; this.smokers = []; this.lights = [];
     this.detail = new THREE.Group(); this.scene.add(this.detail); this.labels = []; this.signs = []; this.sat = 1; this.time = 0; this.shake = 0;
     this.sel = null; this.night = 0;
-    this.initPost(); this.initLights(); this.buildGround(); this.buildRoads(); this.buildBuildings(); this.buildProps(); this.buildScenery(); this.buildFog(); this.buildLabels(); this.buildTraffic();
+    this.initPost(); this.initLights(); this.buildGround(); this.buildRoads(); this.buildBuildings(); this.buildProps(); this.buildScenery(); this.buildQuay(); this.buildFog(); this.buildLabels(); this.buildTraffic();
     this.ray = new THREE.Raycaster(); this.resize();
   }
 
@@ -73,12 +73,12 @@ export class World {
     const std = o => new THREE.MeshStandardMaterial({ roughness: 0.95, ...o });
     const ga = TX.asphalt(); const gm = std({ map: ga });
     // land west of the Danube
-    const sh = new THREE.Shape(); sh.moveTo(-4000, 3000); BANK.slice().reverse().forEach(p => sh.lineTo(p[0], -p[1])); sh.lineTo(-4000, -3000);
+    const sh = new THREE.Shape(); sh.moveTo(-4000, 3000); sh.lineTo(BANK[0][0], 3000); BANK.forEach(p => sh.lineTo(p[0], -p[1])); sh.lineTo(BANK[BANK.length - 1][0], -3000); sh.lineTo(-4000, -3000);
     const g = new THREE.ShapeGeometry(sh); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 30, uv.getY(i) / 30);
     const land = P(g, gm, false); land.rotation.x = -Math.PI / 2; this.scene.add(land); this.ground = land;
     // quay wall + water + Buda side
     for (let i = 0; i < BANK.length - 1; i++) { const a = BANK[i], b = BANK[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); const w = P(new THREE.PlaneGeometry(l, 5), this.M.stone, false); w.position.set((a[0] + b[0]) / 2, -2.5, (a[1] + b[1]) / 2); w.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI; w.material.side = 2; this.scene.add(w); }
-    this.waterTex = TX.water(); this.waterTex.repeat.set(40, 80); const wm = new THREE.MeshStandardMaterial({ map: this.waterTex, color: 0x8ea0a6, roughness: 0.28, metalness: 0.35 });
+    this.waterTex = TX.water(); this.waterTex.repeat.set(40, 80); this.waterN = TX.waterNormal(); this.waterN.repeat.set(26, 110); const wm = this.waterMat = new THREE.MeshStandardMaterial({ map: this.waterTex, normalMap: this.waterN, normalScale: new THREE.Vector2(0.9, 0.9), color: 0x93aab2, roughness: 0.2, metalness: 0.3 });
     const water = P(new THREE.PlaneGeometry(1400, 6000), wm, false); water.rotation.x = -Math.PI / 2; water.position.set(FARBANK - 500, -3, 0); this.scene.add(water);
     this.plane(FARBANK, -3000, FARBANK + 3000, 3000, -0.5, gm, 30);
     // sidewalks, parks, lots, market
@@ -154,12 +154,36 @@ export class World {
     const lamp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), M.black, lp.length); lp.forEach((s, i) => { dm.position.set(s[0], 3.25, s[1]); dm.scale.setScalar(1); dm.rotation.set(0, 0, 0); dm.updateMatrix(); lamp.setMatrixAt(i, dm.matrix); }); this.detail.add(lamp);
     const pos = new Float32Array(lp.length * 3); lp.forEach((s, i) => pos.set([s[0], 6.6, s[1]], i * 3)); const pg2 = new THREE.BufferGeometry(); pg2.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.lampGlow = new THREE.Points(pg2, new THREE.PointsMaterial({ map: this.soft, color: new THREE.Color(2.2, 1.5, 0.7), size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); add(this.lampGlow);
-    const gp = new Float32Array(lp.length * 3); lp.forEach((s, i) => gp.set([s[0], 0.5, s[1]], i * 3)); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
-    this.lampPool = new THREE.Points(gg, new THREE.PointsMaterial({ map: this.soft, color: new THREE.Color(0.9, 0.6, 0.3), size: 34, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); add(this.lampPool);
+    { const pgq = new THREE.PlaneGeometry(30, 30); pgq.rotateX(-Math.PI / 2); const o = new THREE.Object3D(); // light pools lie flat on the pavement
+      this.lampPool = new THREE.InstancedMesh(pgq, new THREE.MeshBasicMaterial({ map: this.soft, color: new THREE.Color(0.5, 0.31, 0.11), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), lp.length);
+      lp.forEach((s, i) => { o.position.set(s[0], 0.3, s[1]); o.updateMatrix(); this.lampPool.setMatrixAt(i, o.matrix); }); add(this.lampPool); }
     // static wagons + train
     for (const [x, zi, m] of [[wx(900), 3, M.brown], [wx(1700), 3, M.green], [wx(300), 0, M.brown], [wx(2400), 0, M.red]]) { const w = P(new THREE.BoxGeometry(11, 2.8, 2.9), m); w.position.set(x, 2.3, RAIL_Y[zi]); add(w); }
     this.train = makeUnit('loco'); this.train.rotation.y = Math.PI / 2; this.train.position.set(-2000, 0.2, RAIL_Y[1]); this.train.visible = false; this.train.userData.state = 0; add(this.train);
     this.tramStop = null;
+  }
+  buildQuay() {
+    // embankment furniture: railing, mooring bollards, stairs to the water, pontoon and barges
+    const M = this.M, posts = [], bolls = [], dm = new THREE.Object3D(), add = o => this.scene.add(o), zLim = 1150;
+    for (let i = 0; i < BANK.length - 1; i++) { let [ax, az] = BANK[i], [bx, bz] = BANK[i + 1]; const L0 = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L0, uz = (bz - az) / L0;
+      let t0 = 0, t1 = L0; if (Math.abs(uz) > 1e-6) { const ta = (-zLim - az) / uz, tb = (zLim - az) / uz; t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb)); } if (t1 - t0 < 4) continue;
+      const nx = uz, nz = -ux, rot = Math.atan2(ux, uz), len = t1 - t0, mx = ax + ux * (t0 + t1) / 2 - nx * 0.35, mz = az + uz * (t0 + t1) / 2 - nz * 0.35;
+      for (const y of [0.55, 1.05]) { const r = P(new THREE.BoxGeometry(0.09, 0.09, len), M.steel, false); r.position.set(mx, y, mz); r.rotation.y = rot; add(r); }
+      const cap = P(new THREE.BoxGeometry(1.1, 0.3, len), M.stone, false); cap.position.set(mx, 0.1, mz); cap.rotation.y = rot; add(cap);
+      for (let t = t0; t <= t1; t += 3.5) posts.push([ax + ux * t - nx * 0.35, az + uz * t - nz * 0.35]);
+      for (let t = t0 + 14; t < t1; t += 38) bolls.push([ax + ux * t - nx * 2.2, az + uz * t - nz * 2.2]);
+    }
+    const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), M.steel, posts.length); posts.forEach((p, i) => { dm.position.set(p[0], 0.6, p[1]); dm.updateMatrix(); pm.setMatrixAt(i, dm.matrix); }); add(pm);
+    const bm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.34, 0.75, 8), M.black, bolls.length); bolls.forEach((p, i) => { dm.position.set(p[0], 0.4, p[1]); dm.updateMatrix(); bm.setMatrixAt(i, dm.matrix); }); bm.castShadow = true; add(bm);
+    // on the straight southern quay (water towards +x): stairs, pontoon, barges
+    const qx = BANK[BANK.length - 1][0], B = (w, h, d, m, x, y, z, sh = true) => { const o = P(new THREE.BoxGeometry(w, h, d), m, sh); o.position.set(x, y, z); add(o); return o; };
+    for (const z of [wz(4700), wz(7600), wz(10600)]) { for (let k = 0; k < 8; k++) B(0.8, 0.4, 7, M.stone, qx + 0.4 + k * 0.8, -0.2 - k * 0.38, z, false); B(7, 0.5, 9, M.stone, qx + 10, -3.05, z, false); }
+    const pz = wz(7600); B(9, 0.7, 22, M.wood, qx + 18.5, -2.75, pz + 3); for (const dz of [-6, 12]) B(0.3, 2.4, 0.3, M.dark, qx + 22.6, -1.9, pz + dz);
+    const barge = (x, z, len, hull, cabin) => { const g = new THREE.Group(); g.position.set(x, -3, z); const b = P(new THREE.BoxGeometry(8.5, 2.2, len), hull); b.position.y = 0.9; g.add(b);
+      const bow = P(new THREE.CylinderGeometry(4.25, 4.25, 2.2, 3, 1, false, 0, Math.PI * 2), hull); bow.position.set(0, 0.9, -len / 2 - 2.1); bow.rotation.y = Math.PI; g.add(bow);
+      const hold = P(new THREE.BoxGeometry(6.6, 0.5, len * 0.6), M.dark); hold.position.set(0, 2.15, -len * 0.1); g.add(hold); const c = P(new THREE.BoxGeometry(5.5, 2.6, 5.5), cabin); c.position.set(0, 3.3, len / 2 - 4.2); g.add(c);
+      const rf = P(new THREE.BoxGeometry(6.2, 0.25, 6.2), M.dark); rf.position.set(0, 4.7, len / 2 - 4.2); g.add(rf); const f = P(new THREE.CylinderGeometry(0.45, 0.55, 3, 8), M.black); f.position.set(0, 6.2, len / 2 - 4.2); g.add(f); add(g); this.boats.push(g); return g; };
+    this.boats = []; barge(qx + 28.5, pz + 3, 34, M.brown, M.cream); barge(qx + 16, wz(11900), 28, M.black, M.green); const far = barge(qx + 150, wz(5600), 40, M.black, M.cream); far.rotation.y = 0.12;
   }
   buildScenery() {
     // distant, non-interactive city: rows of houses, Buda bank and Gellért Hill
@@ -167,7 +191,7 @@ export class World {
     const row = (x0, z0, x1, z1, step) => { for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) { if (rr() < 0.12) continue; const w = step * (0.55 + rr() * 0.3), d = step * (0.55 + rr() * 0.3), h = 9 + rr() * 14; boxes.push([x + rr() * 8, z + rr() * 8, w, h, d]); } };
     row(BOUNDS.x0 - 1500, BOUNDS.z0 - 200, BOUNDS.x0 - 12, BOUNDS.z1 + 900, 46); row(BOUNDS.x0, BOUNDS.z1 + 40, wx(7300), BOUNDS.z1 + 1300, 46);
     row(wx(1800), BOUNDS.z0 - 1300, wx(8000), BOUNDS.z0 - 30, 50); row(FARBANK + 30, -2200, FARBANK + 150, wz(4200), 44); row(FARBANK + 30, wz(9600), FARBANK + 900, 2400, 46); row(FARBANK + 520, -2200, FARBANK + 1500, wz(3600), 50);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), boxes.length), rm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 1, 4), new THREE.MeshStandardMaterial({ color: 0x70483a, roughness: 1 }), boxes.length); const dm = new THREE.Object3D(), c = new THREE.Color();
+    const ff = TX.farFacade(), wallM = this.farMat = new THREE.MeshStandardMaterial({ roughness: 1, map: ff.map, emissiveMap: ff.emissive, emissive: 0xffffff, emissiveIntensity: 0 }), capM = new THREE.MeshStandardMaterial({ roughness: 1, color: 0x8a7f72 }); const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), [wallM, wallM, capM, capM, wallM, wallM], boxes.length), rm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 1, 4), new THREE.MeshStandardMaterial({ color: 0x70483a, roughness: 1 }), boxes.length); const dm = new THREE.Object3D(), c = new THREE.Color();
     boxes.forEach((b, i) => { dm.rotation.set(0, 0, 0); dm.position.set(b[0], b[3] / 2, b[1]); dm.scale.set(b[2], b[3], b[4]); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, c.setHSL(0.09 + rr() * 0.05, 0.12 + rr() * 0.2, 0.52 + rr() * 0.22)); dm.position.y = b[3] + 2; dm.scale.set(b[2], 4, b[4]); dm.rotation.y = Math.PI / 4; dm.updateMatrix(); rm.setMatrixAt(i, dm.matrix); });
     this.scene.add(im, rm);
     // Gellért Hill
@@ -299,7 +323,7 @@ export class World {
     this.scene.fog.color.copy(fog); this.scene.fog.density = lerp(0.00075, 0.0011, tension) * (1 + this.night * 0.25) * clamp(380 / this.cam.dist, 0.4, 1); this.sky.material.uniforms.hor.value.copy(fog); this.sky.material.uniforms.top.value.set(0x6f8fb8).lerp(new THREE.Color(0x70757c), tension).lerp(new THREE.Color(0x05070d), 1 - dayK);
     const sat = day < 1 ? 1.22 : day < 2 ? lerp(1.22, 0.8, clamp((day - 1) * 2, 0, 1)) : day < 3 ? lerp(0.8, 0.5, clamp((day - 2) * 2, 0, 1)) : lerp(0.5, 0.1, clamp((day - 3) * 6, 0, 1));
     const u = this.postMat.uniforms; u.sat.value = sat * lerp(1, 0.7, this.night); u.grain.value = lerp(0.015, 0.07, clamp((day - 2.5) / 0.7, 0, 1)); u.vig.value = lerp(0.2, 0.55, tension); u.tint.value.set(lerp(1, 0.96, tension), 1, lerp(1, 1.05, tension));
-    const black = S.t >= 3 * 1440 ? 0.25 : 1; for (const k in this.M.fac) this.M.fac[k].emissiveIntensity = this.night * 0.85 * black;
+    const black = S.t >= 3 * 1440 ? 0.25 : 1; for (const k in this.M.fac) this.M.fac[k].emissiveIntensity = this.night * 0.85 * black; this.farMat.emissiveIntensity = this.night * 0.7 * black;
     this.lampGlow.material.opacity = this.night * black; this.lampPool.material.opacity = this.night * 0.55 * black;
     for (const p of this.puffs) p.material.color.copy(fog).lerp(new THREE.Color(0xffffff), 0.25 * dayK);
   }
@@ -314,7 +338,7 @@ export class World {
     for (const id in this.b) { const v = this.b[id]; if (v.dmg > 0 && !S.b[id].dead && Math.random() < 0.02 * v.dmg && dt > 0) this.puff(v.d.x + (Math.random() - 0.5) * (v.d.x1 - v.d.x0), v.h, v.d.z + (Math.random() - 0.5) * (v.d.z1 - v.d.z0), 'smoke', 6); }
     // fog puffs drift
     for (const p of this.puffs) { p.position.x += p.userData.v * dtReal; if (p.position.x > BOUNDS.x1 + 80) p.position.x = BOUNDS.x0 - 80; p.material.opacity = p.userData.o * (0.75 + 0.25 * Math.sin(this.time * 0.2 + p.userData.ph)) * clamp((this.cam.dist - 30) / 200, 0.25, 1); }
-    this.waterTex.offset.y -= dtReal * 0.004; this.waterTex.offset.x += dtReal * 0.001;
+    for (let i = 0; i < this.boats.length; i++) { const b = this.boats[i]; b.position.y = -3 + Math.sin(this.time * 0.8 + i * 2) * 0.12; b.rotation.z = Math.sin(this.time * 0.6 + i) * 0.012; } this.waterTex.offset.y -= dtReal * 0.004; this.waterTex.offset.x += dtReal * 0.001; this.waterN.offset.y -= dtReal * 0.011; this.waterN.offset.x -= dtReal * 0.0035; { const k = 0.75 + 0.3 * Math.sin(this.time * 0.6); this.waterMat.normalScale.set(k, k); }
     // labels / signs / details by zoom
     const lo = clamp((430 - this.cam.dist) / 150, 0, 1); for (const l of this.labels) { l.material.opacity = lo * 0.95; l.visible = lo > 0.01; let r = l.userData.rot; const rel = ((r - this.cam.yaw) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); l.rotation.y = (rel > Math.PI / 2 + 0.01 && rel < Math.PI * 1.5 + 0.01) ? r + Math.PI : r; }
     const so = clamp((520 - this.cam.dist) / 160, 0, 1); for (const s of this.signs) { const k = clamp(this.cam.dist / 240, 0.38, 1.5); s.scale.set(s.userData.base * k * s.userData.asp, s.userData.base * k, 1); s.material.opacity = so; s.visible = so > 0.01 && !(s.userData.bid && S.b[s.userData.bid].dead); }

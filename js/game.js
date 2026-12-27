@@ -343,7 +343,7 @@ export class Game {
   destroyBuilding(id) {
     const S = this.S, s = S.b[id], d = BY_ID[id]; if (s.dead) return; s.dead = 1; s.hp = 0;
     let deaths = 0;
-    if (d.type === 'res') { deaths = Math.round((s.sh ? 30 : 150) * (s.food ? 0.8 : 1)); this.addMorale(-1); }
+    if (d.type === 'res') { deaths = Math.round((s.sh ? 30 : 150) * (s.food ? 0.8 : 1)); this.addMorale(-2); }
     else if (d.type === 'church') deaths = s.sh ? 120 : 0;
     else if (d.type === 'hq') { this.killGuards(Math.round(S.guard.total * 0.3)); this.addMorale(-5); }
     if (s.post) { this.killGuards(s.post); s.post = 0; }

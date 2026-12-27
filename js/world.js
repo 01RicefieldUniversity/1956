@@ -146,7 +146,7 @@ export class World {
     // Lenin statue / crater, traffic tower
     this.lenin = makeUnit('lenin'); this.lenin.position.set(LENIN.x, 0, LENIN.z); this.lenin.traverse(o => o.userData.pick = { type: 'lenin' }); add(this.lenin);
     this.crater = makeUnit('crater'); this.crater.position.set(LENIN.x, 0, LENIN.z); this.crater.visible = false; add(this.crater);
-    this.zone = ringMesh(LENIN.r, 0xfff2c0, 0.22); this.zone.position.set(LENIN.x, 0.4, LENIN.z); add(this.zone);
+    this.zone = ringMesh(LENIN.r, 0xb8a878, 0.3, 1.6, 128); this.zone.position.set(LENIN.x, 0.4, LENIN.z); add(this.zone);
     this.villany = makeUnit('villany'); this.villany.position.set(VILLANY.x, 0, VILLANY.z); this.villany.traverse(o => o.userData.pick = { type: 'villany' }); add(this.villany);
     this.sentry = makeUnit('squad', 1); this.sentry.position.set(VILLANY.x, 6, VILLANY.z); this.sentry.scale.setScalar(0.8); this.sentry.visible = false; add(this.sentry);
     // street lamps (detail) + night glow sprites
@@ -241,7 +241,7 @@ export class World {
     for (const u of S.units) { const e = ensure('u' + u.id, u.kind, u.n, { type: 'unit', id: u.id }, [u.kind === 'moto' ? 3.5 : 5, 0xe8e2c8]); e.position.set(u.x, 0.2, u.z); e.rotation.y = u.dir; e.userData.ring.material.color.setHex(this.sel === 'u' + u.id ? 0xffffff : (u.mode === 'patrol' ? 0x9aa58a : 0xe8dcae)); e.userData.ring.material.opacity = this.sel === 'u' + u.id ? 1 : 0.55; }
     for (const u of S.enemies) { const e = ensure('e' + u.id, u.kind, Math.ceil(u.hp), { type: 'enemy', id: u.id }, [u.kind === 'inf' ? 6 : 7, 0x1a1a1a]); e.position.set(u.x, 0.2 + (S.sim < u.slip ? Math.sin(this.time * 9) * 0.1 : 0), u.z); e.rotation.y = u.dir + (S.sim < u.slip ? Math.sin(this.time * 3) * 0.5 : 0); if ((u.smoke || u.hp < 45) && u.kind !== 'inf' && Math.random() < 0.3) this.puff(u.x, 3, u.z, 'smoke', 4); }
     for (const g of S.guns) { if (!g.placed) continue; const e = ensure('g' + g.id, 'gun_' + g.type, g.hp > 0 ? g.crew : -1, { type: 'gun', id: g.id }, [5, 0xe8dcae]); e.position.set(g.x, 0.2, g.z); e.userData.turret.rotation.y = g.dir || 0; e.userData.ring.material.color.setHex(this.sel === 'g' + g.id ? 0xffffff : 0xe8dcae); for (let i = 0; i < 3; i++) e.userData['crew' + i].visible = i < g.crew; if (g.hp <= 0) { e.rotation.z = 0.5; if (Math.random() < 0.05) this.puff(g.x, 2, g.z, 'smoke', 3); } }
-    for (const t of S.traps) { if (t.kind === 'tram') continue; const e = ensure('t' + t.id, t.kind, t.id, { type: 'trap', id: t.id }); e.position.set(t.x, t.kind === 'barricade' ? 0 : 0.1, t.z); e.rotation.y = (t.rot || 0) + (t.kind === 'barricade' ? Math.PI / 2 : 0); if (t.kind === 'barricade') { const k = t.ready ? 1 : clamp(1 - (t.done - S.t) / 60, 0.1, 1); e.scale.set((t.w || 20) / 20, k, 1); } if (t.kind === 'pot') e.visible = !t.used; }
+    for (const t of S.traps) { if (t.kind === 'tram') continue; const e = ensure('t' + t.id, t.kind, t.id, { type: 'trap', id: t.id }); e.position.set(t.x, t.kind === 'barricade' ? 0 : 0.1, t.z); e.rotation.y = t.rot || 0; /* rot follows the road; the barricade model is already wide across it */ if (t.kind === 'barricade') { const k = t.ready ? 1 : clamp(1 - (t.done - S.t) / 60, 0.1, 1); e.scale.set((t.w || 20) / 20, k, 1); } if (t.kind === 'pot') e.visible = !t.used; }
     for (const [k, e] of this.ent) if (!seen.has(k)) { this.scene.remove(e); this.ent.delete(k); }
   }
 

@@ -211,4 +211,4 @@ export function makeUnit(kind, n = 1) {
   else if (kind === 'villany') { g.add(cyl(0.45, 6, m.grey, 0, 3, 0, 8)); g.add(bx(2.6, 2.4, 2.6, m.cream, 0, 7.2, 0)); g.add(bx(2.7, 1.0, 2.7, m.glass, 0, 7.5, 0)); g.add(bx(3.0, 0.25, 3.0, m.grey, 0, 8.5, 0)); for (const s of [-1, 1]) { g.add(bx(0.5, 1.3, 0.4, m.black, s * 1.7, 6.6, 0)); } }
   return g;
 }
-export function ringMesh(r, color, op = 0.8) { const o = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false })); o.rotation.x = -Math.PI / 2; o.position.y = 0.35; return o; }
+export function ringMesh(r, color, op = 0.8, w = r * 0.14, seg = 28) { const o = new THREE.Mesh(new THREE.RingGeometry(r - w, r, seg), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false })); o.rotation.x = -Math.PI / 2; o.position.y = 0.35; return o; }
